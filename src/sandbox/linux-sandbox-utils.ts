@@ -463,6 +463,17 @@ async function generateDenyOnlyFilesystemArgs(
     // Collect normalized allowed write paths for later checking
     const allowedWritePaths: string[] = []
 
+    const expandedReadDeny = new Set(
+      (
+        await expandGlobPatterns(
+          [...denyPaths],
+          ripgrepConfig,
+          mandatoryDenySearchDepth,
+          abortSignal,
+        )
+      ).map(normalizePathForSandbox),
+    )
+
     // Expand globs in allowWrite paths
     const expandedAllowWrite = await expandGlobPatterns(
       writeConfig.allowOnly || [],
@@ -488,6 +499,13 @@ async function generateDenyOnlyFilesystemArgs(
       if (!fs.existsSync(normalizedPath)) {
         logForDebugging(
           `[Sandbox Linux] Skipping non-existent write path: ${normalizedPath}`,
+        )
+        continue
+      }
+
+      if (expandedReadDeny.has(normalizedPath)) {
+        logForDebugging(
+          `[Sandbox Linux] Skipping write bind for read-denied path: ${normalizedPath}`,
         )
         continue
       }

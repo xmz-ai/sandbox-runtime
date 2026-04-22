@@ -245,6 +245,24 @@ describe('restriction pattern semantics', () => {
   })
 
   describe('read restrictions (deny-only pattern)', () => {
+    it('denyRead takes precedence over denyWrite for the same file on Linux', async () => {
+      if (getPlatform() !== 'linux') {
+        return
+      }
+
+      const deniedFile = '/etc/passwd'
+      const result = await wrapCommandWithSandboxLinux({
+        command,
+        needsNetworkRestriction: false,
+        readConfig: { mode: 'deny-only', denyPaths: [deniedFile] },
+        writeConfig: { allowOnly: [deniedFile], denyWithinAllow: [deniedFile] },
+      })
+
+      expect(result).toContain('--ro-bind / /')
+      expect(result).toContain(`--ro-bind /dev/null ${deniedFile}`)
+      expect(result).not.toContain(`--bind ${deniedFile} ${deniedFile}`)
+    })
+
     it('empty denyOnly means no read restrictions on Linux', async () => {
       if (getPlatform() !== 'linux') {
         return
